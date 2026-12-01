@@ -1,0 +1,102 @@
+[
+  {
+    "name": "Conservatory",
+    "x": 1.5,
+    "y": 0,
+    "w": 4,
+    "h": 3,
+    "color": "#cfe3f1",
+    "note": "Back door 50 cm off floor",
+    "locked": true
+  },
+  {
+    "name": "To gate",
+    "x": 0,
+    "y": 0,
+    "w": 1.5,
+    "h": 3,
+    "color": "#e3ddd0",
+    "note": ""
+  },
+  {
+    "name": "BBQ / hangout patio",
+    "x": 0,
+    "y": 3,
+    "w": 5.5,
+    "h": 3,
+    "color": "#d6d0c4",
+    "note": "Replaces decking"
+  },
+  {
+    "name": "Steps",
+    "x": 4.0,
+    "y": 3,
+    "w": 1.2,
+    "h": 0.9,
+    "color": "#b8b0a2",
+    "note": "3 steps for the 50 cm drop"
+  },
+  {
+    "name": "Path",
+    "x": 0,
+    "y": 6,
+    "w": 1,
+    "h": 4,
+    "color": "#e3ddd0",
+    "note": ""
+  },
+  {
+    "name": "Shed / gym / workshop",
+    "x": 1,
+    "y": 6,
+    "w": 4.5,
+    "h": 4,
+    "color": "#c9a27a",
+    "note": ""
+  },
+  {
+    "name": "Lifting platform",
+    "x": 2.8,
+    "y": 6.45,
+    "w": 2.44,
+    "h": 2.44,
+    "color": "#555555",
+    "note": "8 x 8 ft training platform"
+  },
+  {
+    "name": "Workbench",
+    "x": 1.45,
+    "y": 6.6,
+    "w": 0.6,
+    "h": 1.8,
+    "color": "#8b6b4a",
+    "note": ""
+  },
+  {
+    "name": "Rack & plates",
+    "x": 2.8,
+    "y": 9.25,
+    "w": 2.44,
+    "h": 0.6,
+    "color": "#7a7a7a",
+    "note": ""
+  },
+  {
+    "name": "Grass",
+    "x": 0,
+    "y": 10,
+    "w": 5.5,
+    "h": 2.5,
+    "color": "#a9d18e",
+    "note": ""
+  },
+  {
+    "name": "Trees, bench & sun",
+    "x": 0,
+    "y": 12.5,
+    "w": 5.5,
+    "h": 2,
+    "color": "#7fbf6a",
+    "note": "Sunniest part"
+  }
+]

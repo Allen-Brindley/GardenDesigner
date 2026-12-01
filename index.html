@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garden Layout Planner</title>
+<style>
+  :root { --bg:#f6f5f0; --panel:#fff; --ink:#1f2a1f; --muted:#6b7468; --line:#d9ddd3; --accent:#2f6b3a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; color:var(--ink); background:var(--bg); display:flex; height:100vh; }
+  #side { width:320px; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  #side header { padding:14px 16px; border-bottom:1px solid var(--line); }
+  #side h1 { font-size:17px; margin:0 0 2px; }
+  #side .sub { color:var(--muted); font-size:12px; }
+  #list { flex:1; overflow:auto; padding:8px; }
+  .area { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; cursor:pointer; }
+  .area.sel { border-color:var(--accent); box-shadow:0 0 0 2px #2f6b3a33; }
+  .area .top { display:flex; gap:6px; align-items:center; }
+  .area input[type=text] { flex:1; font-weight:600; border:none; background:transparent; font-size:14px; padding:2px 0; }
+  .area input[type=color] { width:26px; height:22px; border:none; padding:0; background:none; }
+  .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:6px; }
+  .grid4 label { font-size:11px; color:var(--muted); display:flex; flex-direction:column; }
+  .grid4 input { width:100%; padding:3px 4px; border:1px solid var(--line); border-radius:4px; font-size:13px; }
+  .area textarea { width:100%; margin-top:6px; border:1px solid var(--line); border-radius:4px; font:12px system-ui; padding:4px; resize:vertical; min-height:26px; }
+  .row { display:flex; gap:6px; margin-top:6px; }
+  button { font:13px system-ui; padding:6px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button:disabled, input:disabled { opacity:.45; cursor:not-allowed; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .area .row button { padding:3px 8px; font-size:12px; white-space:nowrap; }
+  #side footer { padding:10px; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:6px; }
+  #main { flex:1; position:relative; overflow:hidden; }
+  svg { width:100%; height:100%; display:block; user-select:none; }
+  .lbl { font-weight:600; font-size:0.32px; pointer-events:none; }
+  .dim { font-size:0.24px; fill:#333; pointer-events:none; }
+  .handle { fill:#fff; stroke:var(--accent); stroke-width:0.04; cursor:nwse-resize; }
+  #info { position:absolute; right:12px; bottom:10px; background:#fffd; padding:6px 10px; border-radius:6px; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<aside id="side">
+  <header>
+    <h1>🌿 Garden Layout Planner</h1>
+    <div class="sub">Sizes in metres. Drag areas to move, drag the corner handle to resize. Snaps to 5&nbsp;cm. Plot size is fixed at 5.5&nbsp;×&nbsp;14.5&nbsp;m; 🔒 areas can't be moved or resized.</div>
+  </header>
+  <div id="list"></div>
+  <footer>
+    <button class="primary" id="add">+ Add area</button>
+    <button id="png">Export PNG</button>
+    <button id="exp">Save JSON</button>
+    <button id="imp">Load JSON</button>
+    <button id="reset">Reset</button>
+    <input type="file" id="file" accept=".json" hidden>
+  </footer>
+</aside>
+<main id="main">
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="info"></div>
+</main>
+<script>
+const KEY = 'garden-layout-v6';
+// Overall plot size is fixed: areas can't be moved or resized outside it
+const PLOT = { w:5.5, h:14.5 };
+const SNAP = 0.05;
+const DEFAULT = [
+  { name:'Conservatory', x:1.5, y:0, w:4,    h:3,   color:'#cfe3f1', note:'Back door 50 cm off floor (step down to decking)', locked:true },
+  { name:'To gate',      x:0, y:0, w:1.5,  h:3,   color:'#e3ddd0', note:'' },
+  { name:'Decking',      x:0, y:3, w:5.5,  h:4,   color:'#d9b98c', note:'' },
+  { name:'Garden',       x:0, y:7, w:5.5,  h:7.5, color:'#a9d18e', note:'' },
+];
+let areas = load();
+let sel = null;
+const svg = document.getElementById('svg'), list = document.getElementById('list');
+const r2 = v => Math.round(v * 100) / 100;
+const snap = v => r2(Math.round(v / SNAP) * SNAP);
+const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// keep an area inside the plot
+function clamp(a) {
+  a.w = r2(clampN(a.w, 0.1, PLOT.w)); a.h = r2(clampN(a.h, 0.1, PLOT.h));
+  a.x = r2(clampN(a.x, 0, PLOT.w - a.w)); a.y = r2(clampN(a.y, 0, PLOT.h - a.h));
+  return a;
+}
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) return s.map(clamp); } catch {}
+  return structuredClone(DEFAULT);
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(areas)); }
+
+function bounds() { return { x:0, y:0, w:PLOT.w, h:PLOT.h }; }
+
+let view = null;
+function draw(fit) {
+  const b = bounds(), pad = 1.6;
+  if (fit || !view) view = { x:b.x - pad, y:b.y - pad, w:b.w + pad * 2.2, h:b.h + pad * 2 };
+  svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+  let g = '';
+  // 1 m grid
+  for (let x = Math.floor(view.x); x <= view.x + view.w; x++)
+    g += `<line x1="${x}" y1="${view.y}" x2="${x}" y2="${view.y + view.h}" stroke="#0001" stroke-width="0.015"/>`;
+  for (let y = Math.floor(view.y); y <= view.y + view.h; y++)
+    g += `<line x1="${view.x}" y1="${y}" x2="${view.x + view.w}" y2="${y}" stroke="#0001" stroke-width="0.015"/>`;
+  // house wall marker
+  g += `<rect x="${b.x - 0.3}" y="${b.y - 0.45}" width="${b.w + 0.6}" height="0.3" fill="#8a8a8a"/>
+        <text x="${b.x + b.w / 2}" y="${b.y - 0.6}" class="dim" text-anchor="middle">HOUSE</text>`;
+  // locked plot boundary
+  g += `<rect x="0" y="0" width="${PLOT.w}" height="${PLOT.h}" fill="#fff" stroke="#333" stroke-width="0.05" stroke-dasharray="0.2 0.1"/>`;
+  areas.forEach((a, i) => {
+    const s = i === sel;
+    const cx = a.x + a.w / 2, cy = a.y + a.h / 2, name = (a.locked ? '🔒 ' : '') + a.name;
+    // an area holding other areas (e.g. a shed) gets its title in a top strip so it isn't hidden
+    const container = areas.some((b, j) => j !== i && contains(a, b));
+    const small = a.w < 1.5 || a.h < 1.2;
+    g += `<g data-i="${i}" class="ar" style="cursor:${a.locked ? 'default' : 'move'}">
+      <rect x="${a.x}" y="${a.y}" width="${a.w}" height="${a.h}" fill="${a.color}" stroke="${s ? '#2f6b3a' : '#4448'}" stroke-width="${s ? 0.06 : 0.03}"/>`;
+    if (container) {
+      const t = `${name} · ${dimTxt(a)}`;
+      g += `<text x="${a.x + 0.1}" y="${a.y + 0.25}" class="lbl" style="font-size:${fitFs(t, .2, a.w)}px">${esc(t)}</text>`;
+    } else {
+      g += `<text x="${cx}" y="${cy - 0.1}" class="lbl" text-anchor="middle" style="font-size:${fitFs(name, .32, a.w)}px">${esc(name)}</text>
+      <text x="${cx}" y="${cy + 0.25}" class="dim" text-anchor="middle" style="font-size:${fitFs(dimTxt(a), .24, a.w)}px">${dimTxt(a)}</text>`;
+      if (a.note && !small) g += `<text x="${cx}" y="${cy + 0.55}" class="dim" text-anchor="middle" style="font-size:${fitFs(a.note, .18, a.w)}px;font-style:italic">${esc(a.note)}</text>`;
+      if (!small) g += `<text x="${cx}" y="${a.y + 0.28}" class="dim" text-anchor="middle" style="font-size:.2px">${a.w} m</text>
+      <text x="${a.x + 0.22}" y="${cy}" class="dim" text-anchor="middle" style="font-size:.2px" transform="rotate(-90 ${a.x + 0.22} ${cy})">${a.h} m</text>`;
+    }
+    g += `</g>`;
+    if (s && !a.locked) g += `<rect data-h="${i}" class="handle" x="${a.x + a.w - 0.15}" y="${a.y + a.h - 0.15}" width="0.3" height="0.3" rx="0.05"/>`;
+  });
+  // overall dims
+  g += `<text x="${b.x + b.w + 0.3}" y="${b.y + b.h / 2}" class="dim" transform="rotate(90 ${b.x + b.w + 0.3} ${b.y + b.h / 2})" text-anchor="middle">🔒 plot ${r2(b.h)} m long</text>
+        <text x="${b.x + b.w / 2}" y="${b.y + b.h + 0.5}" class="dim" text-anchor="middle">🔒 plot ${r2(b.w)} m wide</text>`;
+  svg.innerHTML = g;
+  // don't double-count items placed inside another area (e.g. a workbench in the shed)
+  const total = r2(areas.filter((a, i) => !areas.some((b, j) => j !== i && contains(b, a))).reduce((s, a) => s + a.w * a.h, 0));
+  document.getElementById('info').textContent = `Plot ${PLOT.w} × ${PLOT.h} m (${r2(PLOT.w * PLOT.h)} m², locked) · ${areas.length} areas · ${total} m² used · grid = 1 m`;
+}
+// font size that fits text inside width w (approx 0.55em per char)
+const fitFs = (t, base, w) => Math.min(base, (w * 0.9) / (String(t).length * 0.55));
+const contains = (a, b) => b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
+const dimTxt = a => `${a.w} × ${a.h} m · ${r2(a.w * a.h)} m²`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+function renderList() {
+  list.innerHTML = '';
+  areas.forEach((a, i) => {
+    const d = document.createElement('div');
+    d.className = 'area' + (i === sel ? ' sel' : '');
+    d.innerHTML = `<div class="top"><input type="color" value="${a.color}" data-k="color"><input type="text" value="${esc(a.name)}" data-k="name"></div>
+      <div class="grid4">
+        <label>Width<input type="number" step="0.05" min="0.1" value="${a.w}" data-k="w"></label>
+        <label>Depth<input type="number" step="0.05" min="0.1" value="${a.h}" data-k="h"></label>
+        <label>X<input type="number" step="0.05" value="${a.x}" data-k="x"></label>
+        <label>Y<input type="number" step="0.05" value="${a.y}" data-k="y"></label>
+      </div>
+      <textarea placeholder="Notes…" data-k="note">${esc(a.note || '')}</textarea>
+      <div class="row"><button data-act="lock">${a.locked ? '🔒 Locked' : '🔓 Lock'}</button><button data-act="rot">↻ Rotate</button><button data-act="dup">Duplicate</button><button data-act="del">Delete</button></div>`;
+    if (a.locked) d.querySelectorAll('input[type=number], [data-act=rot], [data-act=del]').forEach(el => el.disabled = true);
+    d.onclick = () => { if (sel !== i) { sel = i; renderList(); draw(); } };
+    d.querySelectorAll('[data-k]').forEach(inp => inp.oninput = () => {
+      const k = inp.dataset.k;
+      a[k] = inp.type === 'number' ? +inp.value || 0 : inp.value;
+      if (inp.type === 'number') clamp(a);
+      save(); draw();
+    });
+    d.querySelectorAll('input[type=number]').forEach(inp => inp.onchange = () => renderList());
+    d.querySelectorAll('[data-act]').forEach(btn => btn.onclick = e => {
+      e.stopPropagation();
+      if (btn.dataset.act === 'lock') a.locked = !a.locked;
+      if (btn.dataset.act === 'rot') { [a.w, a.h] = [a.h, a.w]; clamp(a); }
+      if (btn.dataset.act === 'dup') { areas.push(clamp({ ...a, name:a.name + ' copy', x:a.x + 0.5, y:a.y + 0.5, locked:false })); sel = areas.length - 1; }
+      if (btn.dataset.act === 'del' && confirm(`Delete "${a.name}"?`)) { areas.splice(i, 1); sel = null; }
+      save(); renderList(); draw(true);
+    });
+    list.appendChild(d);
+  });
+}
+
+// Dragging / resizing on the canvas
+function pt(e) {
+  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+let drag = null;
+svg.addEventListener('pointerdown', e => {
+  const h = e.target.closest('[data-h]'), g = e.target.closest('.ar');
+  const p = pt(e);
+  if (g && areas[+g.dataset.i].locked) { sel = +g.dataset.i; renderList(); draw(); return; }
+  if (h) { const i = +h.dataset.h; drag = { mode:'size', i, p, o:{ ...areas[i] } }; }
+  else if (g) { const i = +g.dataset.i; sel = i; drag = { mode:'move', i, p, o:{ ...areas[i] } }; renderList(); draw(); }
+  else { sel = null; renderList(); draw(); return; }
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = pt(e), dx = p.x - drag.p.x, dy = p.y - drag.p.y, a = areas[drag.i];
+  if (drag.mode === 'move') { a.x = snap(drag.o.x + dx); a.y = snap(drag.o.y + dy); }
+  else { a.w = Math.min(PLOT.w - a.x, snap(drag.o.w + dx)); a.h = Math.min(PLOT.h - a.y, snap(drag.o.h + dy)); }
+  clamp(a);
+  draw();
+});
+svg.addEventListener('pointerup', () => { if (drag) { drag = null; save(); renderList(); } });
+
+// Toolbar
+document.getElementById('add').onclick = () => {
+  areas.push(clamp({ name:'New area', x:0.5, y:PLOT.h - 2.5, w:2, h:2, color:'#f2d0a4', note:'' }));
+  sel = areas.length - 1; save(); renderList(); draw(true);
+};
+document.getElementById('reset').onclick = () => {
+  if (confirm('Reset to the original measurements?')) { areas = structuredClone(DEFAULT); sel = null; save(); renderList(); draw(true); }
+};
+document.getElementById('exp').onclick = () => download(new Blob([JSON.stringify(areas, null, 2)], { type:'application/json' }), 'garden-layout.json');
+document.getElementById('imp').onclick = () => document.getElementById('file').click();
+document.getElementById('file').onchange = async e => {
+  try { areas = JSON.parse(await e.target.files[0].text()).map(clamp); sel = null; save(); renderList(); draw(true); }
+  catch { alert('Could not read that file.'); }
+};
+document.getElementById('png').onclick = () => {
+  const s = sel; sel = null; draw(); sel = s;
+  const vb = view, scale = 100;
+  const css = `<style>.lbl{font:600 .32px system-ui}.dim{font:.24px system-ui;fill:#333}</style>`;
+  const src = svg.outerHTML.replace('>', `>${css}<rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="#f6f5f0"/>`)
+    .replace(/width="100%"|height="100%"/g, '');
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = vb.w * scale; c.height = vb.h * scale;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(b => download(b, 'garden-layout.png')); draw();
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src.replace('<svg', `<svg width="${vb.w * scale}" height="${vb.h * scale}"`));
+};
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
+
+renderList(); draw(true);
+</script>
+</body>
+</html>

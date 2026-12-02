@@ -11,11 +11,32 @@ Open `index.html` in a browser.
 - **Locking:** the overall plot is fixed at **5.5 × 14.5 m**, and nothing can be moved or resized outside it. Areas marked 🔒 (the conservatory, by default) can't be moved or resized. Use the Lock button on any area to lock or unlock it.
 - **Saving:** changes save automatically in your browser. **Save JSON** and **Load JSON** export and import a layout file. **Export PNG** saves an image. **Reset** goes back to the starting layout.
 
+## 3D view
+
+Click **🧊 3D view** to see the current plan in 3D.
+
+- **Orbit view:** drag to rotate, scroll or pinch to zoom, right-drag to pan.
+- **🚶 Walk around:** walk through the garden at eye height (1.7 m). Drag to look, and use W A S D or the arrow keys to move (hold Shift to go faster). On a touchscreen, use the on-screen arrows.
+- **Labels and roofs:** buildings have see-through walls so you can look inside. Show or hide roofs and labels with the buttons.
+- **Surroundings:** the house is behind the plan. There are 1.8 m fences down both long sides and a 1.45 m (shoulder-high) stone wall across the far end. Their heights are set in `BOUNDARY` at the top of `garden3d.js`.
+
+Each area has a **3D type** and **Height** in the side panel. Both are worked out from the area's name unless you set them:
+
+| 3D type | Drawn as | Default height |
+|---|---|---|
+| Surface (patio, grass, path…) | Flat ground | 3 cm |
+| Building (shed, conservatory…) | See-through walls, floor, optional roof | 2.5 m (conservatory 2.7 m) |
+| Object (platform, workbench, rack, steps…) | Solid block (steps are drawn as steps; a platform gets a barbell for scale) | Depends on the object |
+| Trees | Ground plus about one tree per 5 m² (and a bench if the name includes "bench") | 4 m |
+
+Three.js 0.147 is included in `vendor/` (MIT licence), so the app works offline and opens straight from your computer without a web server.
+
 ## Layouts
 
 | File | What it is |
 |---|---|
 | `garden-layout.png` | The garden as it is now: conservatory, to gate, decking and garden |
+| `proposal-3d.png`, `proposal-3d-walk.png` | The proposal in the 3D view: from above, and walking through the shed |
 | `proposal-shed.json` / `proposal-shed.png` | Proposed plan: decking replaced by a BBQ patio, a 4.5 × 4 m shed with a lifting platform and workbench, grass, and the sunny area with trees and bench |
 
 To open the proposal, click **Load JSON** in the app and choose `proposal-shed.json`.

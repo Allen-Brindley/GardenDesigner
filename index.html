@@ -45,6 +45,17 @@
   #v3-pad { position:absolute; right:16px; bottom:16px; display:grid; grid-template-columns:repeat(3,48px); gap:4px; }
   #v3-pad[hidden] { display:none; }
   #v3-pad button { height:48px; font-size:18px; background:#fffe; user-select:none; touch-action:none; }
+  .facing { margin-top:8px; font-size:12px; color:var(--muted); }
+  .facing input[type=range] { width:100%; }
+  .facing b { color:var(--ink); }
+  #v3-sun { position:absolute; left:10px; bottom:10px; width:330px; max-width:calc(100% - 20px); background:#fffe; border-radius:8px; padding:10px 12px; font-size:12px; box-shadow:0 2px 8px #0002; }
+  #v3-sun .r { display:flex; gap:6px; align-items:center; margin-top:6px; flex-wrap:wrap; }
+  #v3-sun input[type=range] { flex:1; }
+  #v3-sun input[type=number] { width:80px; padding:2px 4px; border:1px solid var(--line); border-radius:4px; }
+  #v3-sun input[type=date] { padding:2px 4px; border:1px solid var(--line); border-radius:4px; }
+  #v3-sun button { padding:3px 8px; font-size:12px; }
+  #v3-sun .muted { color:var(--muted); }
+  #sun-clock { font-weight:700; font-size:15px; min-width:44px; }
   #info { position:absolute; right:12px; bottom:10px; background:#fffd; padding:6px 10px; border-radius:6px; font-size:12px; color:var(--muted); }
 </style>
 </head>
@@ -52,6 +63,10 @@
 <aside id="side">
   <header>
     <h1>🌿 Garden Layout Planner</h1>
+    <div class="facing">
+      <label for="facing">🧭 Garden faces <b id="facingTxt"></b> <span>(from the house towards the end wall)</span></label>
+      <input type="range" id="facing" min="0" max="359" step="1">
+    </div>
     <div class="sub">Sizes in metres. Drag areas to move, drag the corner handle to resize. Snaps to 5&nbsp;cm. Plot size is fixed at 5.5&nbsp;×&nbsp;14.5&nbsp;m; 🔒 areas can't be moved or resized.</div>
   </header>
   <div id="list"></div>
@@ -77,6 +92,16 @@
       <button id="v3-roofs">Show roofs</button>
       <span id="v3-help"></span>
     </div>
+    <div id="v3-sun">
+      <div><b>☀️ Sun</b> <span class="muted" id="sun-facing"></span></div>
+      <div class="r"><input type="date" id="sun-date"><span id="sun-clock"></span><span class="muted" id="sun-now"></span></div>
+      <div class="r"><input type="range" id="sun-time" min="0" max="1439" step="1" aria-label="Time of day"></div>
+      <div class="r"><button id="sun-play" class="primary">▶ Play day</button>
+        <label class="muted">Speed <input type="range" id="sun-speed" min="5" max="120" value="30" style="width:70px"></label>
+        <button id="sun-rise">Sunrise</button><button id="sun-noon">Midday</button><button id="sun-set">Sunset</button></div>
+      <div class="r muted" id="sun-times"></div>
+      <div class="r muted">Location: lat <input type="number" id="sun-lat" step="0.001"> lon <input type="number" id="sun-lon" step="0.001"><button id="sun-geo">📍 Mine</button></div>
+    </div>
     <div id="v3-pad" hidden>
       <span></span><button data-key="w">▲</button><span></span>
       <button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button>
@@ -96,6 +121,10 @@ const DEFAULT = [
   { name:'Garden',       x:0, y:7, w:5.5,  h:7.5, color:'#a9d18e', note:'' },
 ];
 let areas = load();
+// Orientation and location for the compass and sun (default: facing south, central England)
+const SETTINGS_KEY = 'garden-settings-v1';
+const settings = Object.assign({ facing: 180, lat: 52.5, lon: -1.5 }, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 let sel = null;
 const svg = document.getElementById('svg'), list = document.getElementById('list');
 const r2 = v => Math.round(v * 100) / 100;
@@ -156,6 +185,18 @@ function draw(fit) {
   // overall dims
   g += `<text x="${b.x + b.w + 0.3}" y="${b.y + b.h / 2}" class="dim" transform="rotate(90 ${b.x + b.w + 0.3} ${b.y + b.h / 2})" text-anchor="middle">🔒 plot ${r2(b.h)} m long</text>
         <text x="${b.x + b.w / 2}" y="${b.y + b.h + 0.5}" class="dim" text-anchor="middle">🔒 plot ${r2(b.w)} m wide</text>`;
+  // compass rose beside the plot, rotated to the garden's facing
+  {
+    const cx = b.x + b.w + 1.0, cy = b.y + 1.0, r = 0.55, n = bearingToPlan(0, settings.facing);
+    const rot = Math.atan2(n.x, -n.y) * 180 / Math.PI; // 0 when north is straight up the screen
+    g += `<g transform="translate(${cx} ${cy}) rotate(${rot})">
+      <circle r="${r}" fill="#fff" stroke="#333" stroke-width="0.03"/>
+      <path d="M0 ${-r * 0.8} L${r * 0.18} 0 L${-r * 0.18} 0Z" fill="#c0392b"/>
+      <path d="M0 ${r * 0.8} L${r * 0.18} 0 L${-r * 0.18} 0Z" fill="#666"/>
+      ${[['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]].map(([t, x, y]) =>
+        `<text x="${x * (r + 0.2)}" y="${y * (r + 0.2) + 0.08}" text-anchor="middle" transform="rotate(${-rot} ${x * (r + 0.2)} ${y * (r + 0.2)})" style="font:700 .22px system-ui;fill:${t === 'N' ? '#c0392b' : '#222'}">${t}</text>`).join('')}
+    </g>`;
+  }
   svg.innerHTML = g;
   // don't double-count items placed inside another area (e.g. a workbench in the shed)
   const total = r2(areas.filter((a, i) => !areas.some((b, j) => j !== i && contains(b, a))).reduce((s, a) => s + a.w * a.h, 0));
@@ -263,11 +304,17 @@ document.getElementById('png').onclick = () => {
 };
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
 
+// garden orientation
+const facingIn = document.getElementById('facing'), facingTxt = document.getElementById('facingTxt');
+function showFacing() { facingIn.value = settings.facing; facingTxt.textContent = `${compassName(settings.facing)} (${settings.facing}°)`; }
+facingIn.oninput = () => { settings.facing = +facingIn.value; saveSettings(); showFacing(); draw(); Garden3D.refresh(); };
+showFacing();
+
 // 3D view
 const view3d = document.getElementById('view3d');
 document.getElementById('view3dBtn').onclick = () => {
   if (!view3d.hidden) return Garden3D.close();
-  Garden3D.open(view3d, areas, PLOT).catch(err => { view3d.hidden = true; alert('3D view failed to load: ' + err.message); });
+  Garden3D.open(view3d, areas, PLOT, settings, saveSettings).catch(err => { view3d.hidden = true; alert('3D view failed to load: ' + err.message); });
 };
 document.getElementById('v3-back').onclick = () => Garden3D.close();
 

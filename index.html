@@ -67,7 +67,8 @@
     <div class="facing">
       <label for="facing">🧭 Garden faces <b id="facingTxt"></b> <span>(from the house towards the end wall)</span></label>
       <input type="range" id="facing" min="0" max="359" step="1">
-      <label>🌳 Neighbour's tree height <input type="number" id="treeH" min="1" max="25" step="0.5" style="width:60px"> m · drag it on the plan</label>
+      <label>🌳 Neighbour's tree height <input type="number" id="treeH" min="1" max="25" step="0.5" style="width:60px"> m · drag it on the plan</label><br>
+      <label>🏠 Their conservatory <input type="number" id="ncW" min="0.5" max="5.5" step="0.05" style="width:56px"> × <input type="number" id="ncH" min="0.5" step="0.05" style="width:56px"> m · drag it on the plan</label>
     </div>
     <div class="sub">Sizes in metres. Drag areas to move, drag the corner handle to resize. Snaps to 5&nbsp;cm. Plot size is fixed at 5.5&nbsp;×&nbsp;14.5&nbsp;m; 🔒 areas can't be moved or resized.</div>
   </header>
@@ -152,9 +153,7 @@ const BOUNDARY = { fenceHeight: 1.8, endWallHeight: 1.45 };
 // has its front wall 1.7 m further back. Heights assume two storeys with a pitched roof.
 // Neighbours are counted as seen from the garden looking at the house: left is -x, right is +x.
 const TERRACE = { houseDepth: 7.55, hallDepth: 5.85, hallWidthFraction: 0.32, groundFloorHeight: 2.6,
-  eavesHeight: 5.3, ridgeHeight: 8.3, neighboursLeft: 2, neighboursRight: 1,
-  // neighbours (by position: -1 = next door on the left, +1 = next door on the right) that have a conservatory like yours
-  conservatories: [1] };
+  eavesHeight: 5.3, ridgeHeight: 8.3, neighboursLeft: 2, neighboursRight: 1 };
 // Default location (central Edinburgh area, rounded); set your exact location in the Sun panel
 const DEFAULT_LOCATION = { lat: 55.97, lon: -3.27 };
 
@@ -383,13 +382,13 @@ const Garden3D = (() => {
         g.add(box(w, BOUNDARY.endWallHeight, 0.3, mat(0xa39e93), cx, BOUNDARY.endWallHeight / 2, plot.h + 0.15));
       }
       g.add(label(mine ? 'Your house' : 'Neighbour', cx, T.ridgeHeight + 0.5, -T.houseDepth / 2));
-      if (T.conservatories.includes(i)) {
-        // same size and position as your conservatory (or 4 × 3 m if the plan has none)
-        const c = areas.find(a => /conservatory/i.test(a.name)) || { x: 1.5, y: 0, w: 4, h: 3, color: '#cfe3f1' };
-        const nc = { name: 'Conservatory', x: x0 + c.x, y: c.y, w: c.w, h: c.h, color: c.color };
-        building(nc, heightOf(c), g);
-        g.add(label("Neighbour's conservatory", nc.x + nc.w / 2, heightOf(c) + 0.35, nc.y + nc.h / 2));
-      }
+    }
+    // right-hand neighbour's conservatory (position and size set on the 2D plan), same height as yours
+    if (settings.neighbourConservatory) {
+      const mineC = areas.find(a => /conservatory/i.test(a.name));
+      const ch = mineC ? heightOf(mineC) : 2.7, nc = { name: 'Conservatory', color: '#cfe3f1', ...settings.neighbourConservatory };
+      building(nc, ch, g);
+      g.add(label("Neighbour's conservatory", nc.x + nc.w / 2, ch + 0.35, nc.y + nc.h / 2));
     }
     // neighbours' trees (positions set by dragging them on the 2D plan)
     for (const t of settings.neighbourTrees || []) {
@@ -687,6 +686,19 @@ function cleanTree(t) {
   for (const k of ['x', 'y', 'h']) if (t && t[k] !== '' && isFinite(+t[k])) n[k] = +t[k];
   return clampTree(n);
 }
+// Right-hand neighbour's conservatory: by default 4 × 3 m, 10 cm from your shared fence (nearly sharing a wall with yours)
+const DEFAULT_NCONS = { x: PLOT.w + 0.1, y: 0, w: 4, h: 3 };
+function clampNCons(c) {
+  const rd = v => Math.round(v * 100) / 100;
+  c.w = rd(Math.min(PLOT.w, Math.max(0.5, c.w))); c.h = rd(Math.min(PLOT.h, Math.max(0.5, c.h)));
+  c.x = rd(Math.min(2 * PLOT.w - c.w, Math.max(PLOT.w, c.x))); c.y = rd(Math.min(PLOT.h - c.h, Math.max(0, c.y)));
+  return c;
+}
+{
+  const c = { ...DEFAULT_NCONS }, saved = settings.neighbourConservatory;
+  for (const k of ['x', 'y', 'w', 'h']) if (saved && saved[k] !== '' && isFinite(+saved[k])) c[k] = +saved[k];
+  settings.neighbourConservatory = clampNCons(c);
+}
 settings.neighbourTrees = (Array.isArray(settings.neighbourTrees) && settings.neighbourTrees.length ? settings.neighbourTrees : [DEFAULT_TREE]).map(cleanTree);
 // browsers that saved the old default (central England) move to the new default
 if (settings.lat === 52.5 && settings.lon === -1.5) Object.assign(settings, DEFAULT_LOCATION);
@@ -730,11 +742,8 @@ function draw(fit) {
         <text x="${b.w + nw / 2}" y="${b.y - 0.6}" class="dim" text-anchor="middle" style="fill:#888">NEIGHBOUR</text>`;
   // right-hand neighbour's garden, their conservatory and their tree
   {
-    const c = areas.find(a => /conservatory/i.test(a.name));
     g += `<rect x="${b.w}" y="0" width="${nw}" height="${b.h}" fill="#e4ebdc" stroke="#9a9" stroke-width="0.03" stroke-dasharray="0.15 0.1"/>
       <text x="${b.w + nw / 2}" y="${b.h - 0.4}" class="dim" text-anchor="middle" style="fill:#788">Neighbour's garden</text>`;
-    if (c) g += `<rect x="${b.w + c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="#cfe3f188" stroke="#9ab" stroke-width="0.03"/>
-      <text x="${b.w + c.x + c.w / 2}" y="${c.y + c.h / 2}" class="dim" text-anchor="middle" style="fill:#678">Their conservatory</text>`;
   }
   // locked plot boundary
   g += `<rect x="0" y="0" width="${PLOT.w}" height="${PLOT.h}" fill="#fff" stroke="#333" stroke-width="0.05" stroke-dasharray="0.2 0.1"/>`;
@@ -762,6 +771,15 @@ function draw(fit) {
   // overall dims
   g += `<text x="${b.x - 0.3}" y="${b.y + b.h / 2}" class="dim" transform="rotate(-90 ${b.x - 0.3} ${b.y + b.h / 2})" text-anchor="middle">🔒 plot ${r2(b.h)} m long</text>
         <text x="${b.x + b.w / 2}" y="${b.y + b.h + 0.5}" class="dim" text-anchor="middle">🔒 plot ${r2(b.w)} m wide</text>`;
+  // neighbour's conservatory (draggable)
+  {
+    const c = settings.neighbourConservatory;
+    g += `<g data-ncons="1" style="cursor:move">
+      <rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="#cfe3f1cc" stroke="#6a8aa0" stroke-width="0.04"/>
+      <text x="${c.x + c.w / 2}" y="${c.y + c.h / 2 - 0.05}" class="lbl" text-anchor="middle" style="font-size:${fitFs("Their conservatory", .26, c.w)}px;fill:#456">Their conservatory</text>
+      <text x="${c.x + c.w / 2}" y="${c.y + c.h / 2 + 0.3}" class="dim" text-anchor="middle" style="font-size:${fitFs('4 × 3 m · drag to move', .2, c.w)}px">${c.w} × ${c.h} m · drag to move</text>
+    </g>`;
+  }
   // neighbour's tree on top of everything, so a crown overhanging the fence stays visible
   {
     settings.neighbourTrees.forEach((t, i) => {
@@ -847,6 +865,8 @@ let drag = null;
 svg.addEventListener('pointerdown', e => {
   const h = e.target.closest('[data-h]'), g = e.target.closest('.ar'), tr = e.target.closest('[data-tree]');
   const p = pt(e);
+  const nc = e.target.closest('[data-ncons]');
+  if (nc && !tr) { drag = { mode:'ncons', p, o:{ ...settings.neighbourConservatory } }; svg.setPointerCapture(e.pointerId); return; }
   if (tr) { const i = +tr.dataset.tree; drag = { mode:'tree', i, p, o:{ ...settings.neighbourTrees[i] } }; svg.setPointerCapture(e.pointerId); return; }
   if (g && areas[+g.dataset.i].locked) { sel = +g.dataset.i; renderList(); draw(); return; }
   if (h) { const i = +h.dataset.h; drag = { mode:'size', i, p, o:{ ...areas[i] } }; }
@@ -857,6 +877,11 @@ svg.addEventListener('pointerdown', e => {
 svg.addEventListener('pointermove', e => {
   if (!drag) return;
   const p = pt(e), dx = p.x - drag.p.x, dy = p.y - drag.p.y, a = areas[drag.i];
+  if (drag.mode === 'ncons') {
+    const c = settings.neighbourConservatory;
+    c.x = snap(drag.o.x + dx); c.y = snap(drag.o.y + dy); clampNCons(c);
+    return draw();
+  }
   if (drag.mode === 'tree') {
     const t = settings.neighbourTrees[drag.i];
     t.x = snap(drag.o.x + dx); t.y = snap(drag.o.y + dy); clampTree(t);
@@ -869,7 +894,7 @@ svg.addEventListener('pointermove', e => {
 });
 svg.addEventListener('pointerup', () => {
   if (!drag) return;
-  if (drag.mode === 'tree') { drag = null; return saveSettings(); }
+  if (drag.mode === 'tree' || drag.mode === 'ncons') { drag = null; return saveSettings(); }
   drag = null; save(); renderList();
 });
 
@@ -929,6 +954,13 @@ const facingIn = document.getElementById('facing'), facingTxt = document.getElem
 function showFacing() { facingIn.value = settings.facing; facingTxt.textContent = `${compassName(settings.facing)} (${settings.facing}°)`; }
 facingIn.oninput = () => { settings.facing = +facingIn.value; saveSettings(); showFacing(); draw(); Garden3D.refresh(); };
 showFacing();
+const ncW = document.getElementById('ncW'), ncH = document.getElementById('ncH');
+const showNC = () => { ncW.value = settings.neighbourConservatory.w; ncH.value = settings.neighbourConservatory.h; };
+ncW.onchange = ncH.onchange = () => {
+  Object.assign(settings.neighbourConservatory, { w: +ncW.value || 4, h: +ncH.value || 3 });
+  clampNCons(settings.neighbourConservatory); showNC(); saveSettings(); draw();
+};
+showNC();
 const treeH = document.getElementById('treeH');
 treeH.value = settings.neighbourTrees[0].h;
 treeH.onchange = () => { settings.neighbourTrees[0].h = +treeH.value || DEFAULT_TREE.h; clampTree(settings.neighbourTrees[0]); treeH.value = settings.neighbourTrees[0].h; saveSettings(); draw(); };

@@ -18,7 +18,8 @@ Click **🧊 3D view** to see the current plan in 3D.
 - **Orbit view:** drag to rotate, scroll or pinch to zoom, right-drag to pan.
 - **🚶 Walk around:** walk through the garden at eye height (1.7 m). Drag to look, and use W A S D or the arrow keys to move (hold Shift to go faster). On a touchscreen, use the on-screen arrows.
 - **Labels and roofs:** buildings have see-through walls so you can look inside. Show or hide roofs and labels with the buttons.
-- **Surroundings:** your house is in a terrace of four, with two neighbours to the left and one to the right as seen from the garden, plus their gardens, so their shadows show. All the houses are the same size, and the neighbour on the right has a conservatory like yours (set in `TERRACE.conservatories`). The house is modelled from the ground-floor plan: 7.55 m deep, with the hall/stairs strip set back 1.7 m at the front. It has two storeys and a pitched roof (heights are estimates). There are 1.8 m fences down both long sides and a 1.45 m (shoulder-high) stone wall across the far end. Their sizes are set in `BOUNDARY` and `TERRACE` in `index.html`.
+- **Surroundings:** your house is in a terrace of four, with two neighbours to the left and one to the right as seen from the garden, plus their gardens, so their shadows show. All the houses are the same size, and the neighbour on the right has a conservatory like yours (set in `TERRACE.conservatories`).
+- **Neighbour's tree:** the 2D plan shows the right-hand neighbour's garden, their conservatory and their tree. Drag the tree to where it really is (its trunk stays in their garden, but its crown can overhang your fence) and set its height in the side panel. It appears in 3D with its shadow. The tree is saved in your browser with the compass and location, not in layout files, so it stays put when you load a different layout. The house is modelled from the ground-floor plan: 7.55 m deep, with the hall/stairs strip set back 1.7 m at the front. It has two storeys and a pitched roof (heights are estimates). There are 1.8 m fences down both long sides and a 1.45 m (shoulder-high) stone wall across the far end. Their sizes are set in `BOUNDARY` and `TERRACE` in `index.html`.
 
 ### Compass and sun
 
@@ -46,7 +47,7 @@ The whole app is the single file `index.html`. Three.js 0.147 is included in `ve
 | File | What it is |
 |---|---|
 | `garden-layout.png` | The garden as it is now: conservatory, to gate, decking and garden |
-| `terrace-midsummer.png` | The proposal in its terrace at midday on 21 June in Edinburgh |
+| `terrace-midsummer.png` | The proposal in its terrace on a June evening in Edinburgh, with the neighbour's conservatory and tree |
 | `sun-day-cycle.png` | The proposal on 21 June at 07:00, 13:00, 20:30 and 23:00 (garden facing SSW) |
 | `proposal-3d.png`, `proposal-3d-walk.png` | The proposal in the 3D view: from above, and walking through the shed |
 | `proposal-shed.json` / `proposal-shed.png` | Proposed plan: decking replaced by a BBQ patio, a 4.5 × 4 m shed with a lifting platform and workbench, grass, and the sunny area with trees and bench |

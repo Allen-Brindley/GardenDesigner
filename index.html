@@ -67,6 +67,7 @@
     <div class="facing">
       <label for="facing">🧭 Garden faces <b id="facingTxt"></b> <span>(from the house towards the end wall)</span></label>
       <input type="range" id="facing" min="0" max="359" step="1">
+      <label>🌳 Neighbour's tree height <input type="number" id="treeH" min="1" max="25" step="0.5" style="width:60px"> m · drag it on the plan</label>
     </div>
     <div class="sub">Sizes in metres. Drag areas to move, drag the corner handle to resize. Snaps to 5&nbsp;cm. Plot size is fixed at 5.5&nbsp;×&nbsp;14.5&nbsp;m; 🔒 areas can't be moved or resized.</div>
   </header>
@@ -390,6 +391,11 @@ const Garden3D = (() => {
         g.add(label("Neighbour's conservatory", nc.x + nc.w / 2, heightOf(c) + 0.35, nc.y + nc.h / 2));
       }
     }
+    // neighbours' trees (positions set by dragging them on the 2D plan)
+    for (const t of settings.neighbourTrees || []) {
+      tree(t.x, t.y, t.h, g);
+      g.add(label("Neighbour's tree", t.x, t.h + 0.4, t.y));
+    }
 
     // boundaries: fences along both long sides, stone wall across the far end
     const fence = mat(0x8a6a48), stone = mat(0xa39e93);
@@ -666,6 +672,22 @@ const SETTINGS_KEY = 'garden-settings-v1';
 const settings = { facing: 180, ...DEFAULT_LOCATION };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch {}
 for (const [k, d] of [['facing', 180], ['lat', DEFAULT_LOCATION.lat], ['lon', DEFAULT_LOCATION.lon]]) settings[k] = isFinite(+settings[k]) && settings[k] !== '' ? +settings[k] : d;
+// The right-hand neighbour's tree: plan coordinates (x > plot width = their garden), height in metres.
+// (Uses Math.round directly: this runs before the r2 helper is defined.)
+const DEFAULT_TREE = { x: PLOT.w + 2.75, y: 9, h: 6 };
+function clampTree(t) { // trunk stays inside the right-hand neighbour's garden
+  const rd = v => Math.round(v * 100) / 100;
+  t.x = rd(Math.min(2 * PLOT.w - 0.2, Math.max(PLOT.w + 0.2, t.x)));
+  t.y = rd(Math.min(PLOT.h - 0.2, Math.max(0.2, t.y)));
+  t.h = rd(Math.min(25, Math.max(1, t.h)));
+  return t;
+}
+function cleanTree(t) {
+  const n = { ...DEFAULT_TREE };
+  for (const k of ['x', 'y', 'h']) if (t && t[k] !== '' && isFinite(+t[k])) n[k] = +t[k];
+  return clampTree(n);
+}
+settings.neighbourTrees = (Array.isArray(settings.neighbourTrees) && settings.neighbourTrees.length ? settings.neighbourTrees : [DEFAULT_TREE]).map(cleanTree);
 // browsers that saved the old default (central England) move to the new default
 if (settings.lat === 52.5 && settings.lon === -1.5) Object.assign(settings, DEFAULT_LOCATION);
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -693,8 +715,8 @@ function bounds() { return { x:0, y:0, w:PLOT.w, h:PLOT.h }; }
 
 let view = null;
 function draw(fit) {
-  const b = bounds(), pad = 1.6;
-  if (fit || !view) view = { x:b.x - pad, y:b.y - pad, w:b.w + pad * 2.2, h:b.h + pad * 2 };
+  const b = bounds(), pad = 1.6, nw = PLOT.w; // nw: the neighbour's garden shown to the right
+  if (fit || !view) view = { x:b.x - 2.1, y:b.y - pad, w:b.w + nw + 2.1 + 0.4, h:b.h + pad * 2 };
   svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
   let g = '';
   // 1 m grid
@@ -702,9 +724,18 @@ function draw(fit) {
     g += `<line x1="${x}" y1="${view.y}" x2="${x}" y2="${view.y + view.h}" stroke="#0001" stroke-width="0.015"/>`;
   for (let y = Math.floor(view.y); y <= view.y + view.h; y++)
     g += `<line x1="${view.x}" y1="${y}" x2="${view.x + view.w}" y2="${y}" stroke="#0001" stroke-width="0.015"/>`;
-  // house wall marker
-  g += `<rect x="${b.x - 0.3}" y="${b.y - 0.45}" width="${b.w + 0.6}" height="0.3" fill="#8a8a8a"/>
-        <text x="${b.x + b.w / 2}" y="${b.y - 0.6}" class="dim" text-anchor="middle">HOUSE</text>`;
+  // house wall marker (yours and next door's)
+  g += `<rect x="${b.x - 0.3}" y="${b.y - 0.45}" width="${b.w + nw + 0.6}" height="0.3" fill="#8a8a8a"/>
+        <text x="${b.x + b.w / 2}" y="${b.y - 0.6}" class="dim" text-anchor="middle">HOUSE</text>
+        <text x="${b.w + nw / 2}" y="${b.y - 0.6}" class="dim" text-anchor="middle" style="fill:#888">NEIGHBOUR</text>`;
+  // right-hand neighbour's garden, their conservatory and their tree
+  {
+    const c = areas.find(a => /conservatory/i.test(a.name));
+    g += `<rect x="${b.w}" y="0" width="${nw}" height="${b.h}" fill="#e4ebdc" stroke="#9a9" stroke-width="0.03" stroke-dasharray="0.15 0.1"/>
+      <text x="${b.w + nw / 2}" y="${b.h - 0.4}" class="dim" text-anchor="middle" style="fill:#788">Neighbour's garden</text>`;
+    if (c) g += `<rect x="${b.w + c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="#cfe3f188" stroke="#9ab" stroke-width="0.03"/>
+      <text x="${b.w + c.x + c.w / 2}" y="${c.y + c.h / 2}" class="dim" text-anchor="middle" style="fill:#678">Their conservatory</text>`;
+  }
   // locked plot boundary
   g += `<rect x="0" y="0" width="${PLOT.w}" height="${PLOT.h}" fill="#fff" stroke="#333" stroke-width="0.05" stroke-dasharray="0.2 0.1"/>`;
   areas.forEach((a, i) => {
@@ -729,11 +760,23 @@ function draw(fit) {
     if (s && !a.locked) g += `<rect data-h="${i}" class="handle" x="${a.x + a.w - 0.15}" y="${a.y + a.h - 0.15}" width="0.3" height="0.3" rx="0.05"/>`;
   });
   // overall dims
-  g += `<text x="${b.x + b.w + 0.3}" y="${b.y + b.h / 2}" class="dim" transform="rotate(90 ${b.x + b.w + 0.3} ${b.y + b.h / 2})" text-anchor="middle">🔒 plot ${r2(b.h)} m long</text>
+  g += `<text x="${b.x - 0.3}" y="${b.y + b.h / 2}" class="dim" transform="rotate(-90 ${b.x - 0.3} ${b.y + b.h / 2})" text-anchor="middle">🔒 plot ${r2(b.h)} m long</text>
         <text x="${b.x + b.w / 2}" y="${b.y + b.h + 0.5}" class="dim" text-anchor="middle">🔒 plot ${r2(b.w)} m wide</text>`;
+  // neighbour's tree on top of everything, so a crown overhanging the fence stays visible
+  {
+    settings.neighbourTrees.forEach((t, i) => {
+      const r = t.h * 0.28;
+      g += `<g data-tree="${i}" style="cursor:move">
+        <circle cx="${t.x}" cy="${t.y}" r="${r}" fill="#4f8a3c66" stroke="#2f5a24" stroke-width="0.04"/>
+        <circle cx="${t.x}" cy="${t.y}" r="0.15" fill="#6b4f35"/>
+        <text x="${t.x}" y="${t.y - 0.3}" class="lbl" text-anchor="middle" style="font-size:.26px">🌳 Neighbour's tree</text>
+        <text x="${t.x}" y="${t.y + 0.5}" class="dim" text-anchor="middle" style="font-size:.2px">${t.h} m tall · drag to move</text>
+      </g>`;
+    });
+  }
   // compass rose beside the plot, rotated to the garden's facing
   {
-    const cx = b.x + b.w + 1.0, cy = b.y + 1.0, r = 0.55, n = bearingToPlan(0, settings.facing);
+    const cx = b.x - 1.15, cy = b.y + 1.0, r = 0.55, n = bearingToPlan(0, settings.facing);
     const rot = Math.atan2(n.x, -n.y) * 180 / Math.PI; // 0 when north is straight up the screen
     g += `<g transform="translate(${cx} ${cy}) rotate(${rot})">
       <circle r="${r}" fill="#fff" stroke="#333" stroke-width="0.03"/>
@@ -802,8 +845,9 @@ function pt(e) {
 }
 let drag = null;
 svg.addEventListener('pointerdown', e => {
-  const h = e.target.closest('[data-h]'), g = e.target.closest('.ar');
+  const h = e.target.closest('[data-h]'), g = e.target.closest('.ar'), tr = e.target.closest('[data-tree]');
   const p = pt(e);
+  if (tr) { const i = +tr.dataset.tree; drag = { mode:'tree', i, p, o:{ ...settings.neighbourTrees[i] } }; svg.setPointerCapture(e.pointerId); return; }
   if (g && areas[+g.dataset.i].locked) { sel = +g.dataset.i; renderList(); draw(); return; }
   if (h) { const i = +h.dataset.h; drag = { mode:'size', i, p, o:{ ...areas[i] } }; }
   else if (g) { const i = +g.dataset.i; sel = i; drag = { mode:'move', i, p, o:{ ...areas[i] } }; renderList(); draw(); }
@@ -813,12 +857,21 @@ svg.addEventListener('pointerdown', e => {
 svg.addEventListener('pointermove', e => {
   if (!drag) return;
   const p = pt(e), dx = p.x - drag.p.x, dy = p.y - drag.p.y, a = areas[drag.i];
+  if (drag.mode === 'tree') {
+    const t = settings.neighbourTrees[drag.i];
+    t.x = snap(drag.o.x + dx); t.y = snap(drag.o.y + dy); clampTree(t);
+    return draw();
+  }
   if (drag.mode === 'move') { a.x = snap(drag.o.x + dx); a.y = snap(drag.o.y + dy); }
   else { a.w = Math.min(PLOT.w - a.x, snap(drag.o.w + dx)); a.h = Math.min(PLOT.h - a.y, snap(drag.o.h + dy)); }
   clamp(a);
   draw();
 });
-svg.addEventListener('pointerup', () => { if (drag) { drag = null; save(); renderList(); } });
+svg.addEventListener('pointerup', () => {
+  if (!drag) return;
+  if (drag.mode === 'tree') { drag = null; return saveSettings(); }
+  drag = null; save(); renderList();
+});
 
 // Toolbar
 document.getElementById('add').onclick = () => {
@@ -876,6 +929,9 @@ const facingIn = document.getElementById('facing'), facingTxt = document.getElem
 function showFacing() { facingIn.value = settings.facing; facingTxt.textContent = `${compassName(settings.facing)} (${settings.facing}°)`; }
 facingIn.oninput = () => { settings.facing = +facingIn.value; saveSettings(); showFacing(); draw(); Garden3D.refresh(); };
 showFacing();
+const treeH = document.getElementById('treeH');
+treeH.value = settings.neighbourTrees[0].h;
+treeH.onchange = () => { settings.neighbourTrees[0].h = +treeH.value || DEFAULT_TREE.h; clampTree(settings.neighbourTrees[0]); treeH.value = settings.neighbourTrees[0].h; saveSettings(); draw(); };
 
 // 3D view
 const view3d = document.getElementById('view3d');

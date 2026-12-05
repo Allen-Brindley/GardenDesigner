@@ -147,7 +147,11 @@ const heightOf = a => (typeof a.z === 'number' && a.z > 0) ? a.z : defaultHeight
 // Plot boundaries: fences down both long sides, a shoulder-high stone wall across the far end
 const BOUNDARY = { fenceHeight: 1.8, endWallHeight: 1.45 };
 // Terraced houses along the back of the plot: yours plus neighbours either side
-const TERRACE = { houseDepth: 8, eavesHeight: 5.5, ridgeHeight: 8.5, neighboursEachSide: 2 };
+// Sizes from the ground-floor plan: 7.55 m deep; the hall/stairs strip (35% of the width, on the -x side)
+// has its front wall 1.7 m further back. Heights assume two storeys with a pitched roof.
+// Neighbours are counted as seen from the garden looking at the house: left is -x, right is +x.
+const TERRACE = { houseDepth: 7.55, hallDepth: 5.85, hallWidthFraction: 0.32, groundFloorHeight: 2.6,
+  eavesHeight: 5.3, ridgeHeight: 8.3, neighboursLeft: 2, neighboursRight: 1 };
 // Default location (central Edinburgh area, rounded); set your exact location in the Sun panel
 const DEFAULT_LOCATION = { lat: 55.97, lon: -3.27 };
 
@@ -349,12 +353,17 @@ const Garden3D = (() => {
     g.add(box(plot.w, 0.02, plot.h, mat(0x8b7355), plot.w / 2, -0.005, plot.h / 2));
 
     // terrace: your house behind the plan (y < 0) plus neighbours either side, each with a garden like yours
-    const T = TERRACE, n = T.neighboursEachSide, w = plot.w;
+    const T = TERRACE, w = plot.w;
     const tones = [0xc9b8a6, 0xbfae9b, 0xd2c2ad, 0xc4b19c, 0xcdbba4];
     const roofMat = mat(0x5d5f66), glassMat = mat(0x2d3a4a, { roughness: 0.3 }), lawn = mat(0x7fa86a), fence2 = mat(0x8a6a48);
-    for (let i = -n; i <= n; i++) {
-      const x0 = i * w, cx = x0 + w / 2, mine = i === 0;
-      g.add(box(w, T.eavesHeight, T.houseDepth, mat(tones[(i + 10) % tones.length]), cx, T.eavesHeight / 2, -T.houseDepth / 2));
+    for (let i = -T.neighboursLeft; i <= T.neighboursRight; i++) {
+      const x0 = i * w, cx = x0 + w / 2, mine = i === 0, wall = mat(tones[(i + 10) % tones.length]);
+      const hw = w * T.hallWidthFraction, gf = T.groundFloorHeight, up = T.eavesHeight - gf;
+      // ground floor: living/kitchen full depth, hall/stairs strip with its front wall set back (recessed entrance)
+      g.add(box(w - hw, gf, T.houseDepth, wall, x0 + hw + (w - hw) / 2, gf / 2, -T.houseDepth / 2));
+      g.add(box(hw, gf, T.hallDepth, wall, x0 + hw / 2, gf / 2, -T.hallDepth / 2));
+      // upper floor over the full footprint
+      g.add(box(w, up, T.houseDepth, wall, cx, gf + up / 2, -T.houseDepth / 2));
       // pitched roof, ridge running along the terrace
       const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(T.houseDepth, 0), new THREE.Vector2(T.houseDepth / 2, T.ridgeHeight - T.eavesHeight)]);
       const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }), roofMat);

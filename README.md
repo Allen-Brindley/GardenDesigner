@@ -18,7 +18,7 @@ Click **🧊 3D view** to see the current plan in 3D.
 - **Orbit view:** drag to rotate, scroll or pinch to zoom, right-drag to pan.
 - **🚶 Walk around:** walk through the garden at eye height (1.7 m). Drag to look, and use W A S D or the arrow keys to move (hold Shift to go faster). On a touchscreen, use the on-screen arrows.
 - **Labels and roofs:** buildings have see-through walls so you can look inside. Show or hide roofs and labels with the buttons.
-- **Surroundings:** your house is in a terrace of four, with two neighbours to the left and one to the right as seen from the garden, plus their gardens, so their shadows show. The house is modelled from the ground-floor plan: 7.55 m deep, with the hall/stairs strip set back 1.7 m at the front. It has two storeys and a pitched roof (heights are estimates). There are 1.8 m fences down both long sides and a 1.45 m (shoulder-high) stone wall across the far end. Their sizes are set in `BOUNDARY` and `TERRACE` in `index.html`.
+- **Surroundings:** your house is in a terrace of four, with two neighbours to the left and one to the right as seen from the garden, plus their gardens, so their shadows show. All the houses are the same size, and the neighbour on the right has a conservatory like yours (set in `TERRACE.conservatories`). The house is modelled from the ground-floor plan: 7.55 m deep, with the hall/stairs strip set back 1.7 m at the front. It has two storeys and a pitched roof (heights are estimates). There are 1.8 m fences down both long sides and a 1.45 m (shoulder-high) stone wall across the far end. Their sizes are set in `BOUNDARY` and `TERRACE` in `index.html`.
 
 ### Compass and sun
 

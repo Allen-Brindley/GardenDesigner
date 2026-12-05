@@ -151,7 +151,9 @@ const BOUNDARY = { fenceHeight: 1.8, endWallHeight: 1.45 };
 // has its front wall 1.7 m further back. Heights assume two storeys with a pitched roof.
 // Neighbours are counted as seen from the garden looking at the house: left is -x, right is +x.
 const TERRACE = { houseDepth: 7.55, hallDepth: 5.85, hallWidthFraction: 0.32, groundFloorHeight: 2.6,
-  eavesHeight: 5.3, ridgeHeight: 8.3, neighboursLeft: 2, neighboursRight: 1 };
+  eavesHeight: 5.3, ridgeHeight: 8.3, neighboursLeft: 2, neighboursRight: 1,
+  // neighbours (by position: -1 = next door on the left, +1 = next door on the right) that have a conservatory like yours
+  conservatories: [1] };
 // Default location (central Edinburgh area, rounded); set your exact location in the Sun panel
 const DEFAULT_LOCATION = { lat: 55.97, lon: -3.27 };
 
@@ -380,6 +382,13 @@ const Garden3D = (() => {
         g.add(box(w, BOUNDARY.endWallHeight, 0.3, mat(0xa39e93), cx, BOUNDARY.endWallHeight / 2, plot.h + 0.15));
       }
       g.add(label(mine ? 'Your house' : 'Neighbour', cx, T.ridgeHeight + 0.5, -T.houseDepth / 2));
+      if (T.conservatories.includes(i)) {
+        // same size and position as your conservatory (or 4 × 3 m if the plan has none)
+        const c = areas.find(a => /conservatory/i.test(a.name)) || { x: 1.5, y: 0, w: 4, h: 3, color: '#cfe3f1' };
+        const nc = { name: 'Conservatory', x: x0 + c.x, y: c.y, w: c.w, h: c.h, color: c.color };
+        building(nc, heightOf(c), g);
+        g.add(label("Neighbour's conservatory", nc.x + nc.w / 2, heightOf(c) + 0.35, nc.y + nc.h / 2));
+      }
     }
 
     // boundaries: fences along both long sides, stone wall across the far end

@@ -18,14 +18,15 @@ Click **🧊 3D view** to see the current plan in 3D.
 - **Orbit view:** drag to rotate, scroll or pinch to zoom, right-drag to pan.
 - **🚶 Walk around:** walk through the garden at eye height (1.7 m). Drag to look, and use W A S D or the arrow keys to move (hold Shift to go faster). On a touchscreen, use the on-screen arrows.
 - **Labels and roofs:** buildings have see-through walls so you can look inside. Show or hide roofs and labels with the buttons.
-- **Surroundings:** the house is behind the plan. There are 1.8 m fences down both long sides and a 1.45 m (shoulder-high) stone wall across the far end. Their heights are set in `BOUNDARY` in `index.html`.
+- **Surroundings:** your house is part of a terrace behind the plan (two-storey houses with pitched roofs), with neighbours and their gardens on both sides, so their shadows show. There are 1.8 m fences down both long sides and a 1.45 m (shoulder-high) stone wall across the far end. Their sizes are set in `BOUNDARY` and `TERRACE` in `index.html`.
 
 ### Compass and sun
 
 - **🧭 Garden faces:** the slider at the top of the side panel sets the compass direction from the house towards the end wall. The compass rose on the 2D plan and on the ground in 3D turns to match.
 - **☀️ Sun panel (3D view):** pick a date and drag the time slider. The sun's position comes from the date, time and location using the NOAA solar-position equations. The sky, light and shadows change through sunrise, day, sunset and night.
+- **Season buttons:** the view opens on midsummer around midday. ☀️ Midsummer, 🌱 Equinox and ❄️ Midwinter jump to midday on those dates, and Today uses today's date.
 - **▶ Play day:** runs the day cycle (adjust Speed), starting just before sunrise. **Sunrise**, **Midday** and **Sunset** jump to those times. The panel shows that day's sunrise, sunset and the sun's highest angle.
-- **Location:** defaults to central England (lat 52.5, lon −1.5). Type your own, or press **📍 Mine** (needs location permission, works when the page is served over https, e.g. GitHub Pages). Times use your device's time zone, so British Summer Time is handled automatically.
+- **Location:** defaults to Edinburgh (lat 55.97, lon −3.27, rounded). Type your exact location, or press **📍 Mine** (needs location permission, works when the page is served over https, e.g. GitHub Pages). Times use your device's time zone, so British Summer Time is handled automatically.
 
 The facing and location are saved in your browser.
 
@@ -45,6 +46,7 @@ The whole app is the single file `index.html`. Three.js 0.147 is included in `ve
 | File | What it is |
 |---|---|
 | `garden-layout.png` | The garden as it is now: conservatory, to gate, decking and garden |
+| `terrace-midsummer.png` | The proposal in its terrace at midday on 21 June in Edinburgh |
 | `sun-day-cycle.png` | The proposal on 21 June at 07:00, 13:00, 20:30 and 23:00 (garden facing SSW) |
 | `proposal-3d.png`, `proposal-3d-walk.png` | The proposal in the 3D view: from above, and walking through the shed |
 | `proposal-shed.json` / `proposal-shed.png` | Proposed plan: decking replaced by a BBQ patio, a 4.5 × 4 m shed with a lifting platform and workbench, grass, and the sunny area with trees and bench |

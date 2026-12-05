@@ -55,6 +55,7 @@
   #v3-sun input[type=date] { padding:2px 4px; border:1px solid var(--line); border-radius:4px; }
   #v3-sun button { padding:3px 8px; font-size:12px; }
   #v3-sun .muted { color:var(--muted); }
+  #v3-sun.folded .sun-more { display:none; }
   #sun-clock { font-weight:700; font-size:15px; min-width:44px; }
   #info { position:absolute; right:12px; bottom:10px; background:#fffd; padding:6px 10px; border-radius:6px; font-size:12px; color:var(--muted); }
 </style>
@@ -93,14 +94,15 @@
       <span id="v3-help"></span>
     </div>
     <div id="v3-sun">
-      <div><b>☀️ Sun</b> <span class="muted" id="sun-facing"></span></div>
+      <div><b>☀️ Sun</b> <span class="muted" id="sun-facing"></span><button id="sun-fold" style="float:right;padding:0 8px" title="Collapse or expand">▾</button></div>
       <div class="r"><input type="date" id="sun-date"><span id="sun-clock"></span><span class="muted" id="sun-now"></span></div>
+      <div class="r sun-more"><span class="muted">Season:</span><button data-season="06-21">☀️ Midsummer</button><button data-season="03-20">🌱 Equinox</button><button data-season="12-21">❄️ Midwinter</button><button data-season="today">Today</button></div>
       <div class="r"><input type="range" id="sun-time" min="0" max="1439" step="1" aria-label="Time of day"></div>
-      <div class="r"><button id="sun-play" class="primary">▶ Play day</button>
+      <div class="r sun-more"><button id="sun-play" class="primary">▶ Play day</button>
         <label class="muted">Speed <input type="range" id="sun-speed" min="5" max="120" value="30" style="width:70px"></label>
         <button id="sun-rise">Sunrise</button><button id="sun-noon">Midday</button><button id="sun-set">Sunset</button></div>
-      <div class="r muted" id="sun-times"></div>
-      <div class="r muted">Location: lat <input type="number" id="sun-lat" step="0.001"> lon <input type="number" id="sun-lon" step="0.001"><button id="sun-geo">📍 Mine</button></div>
+      <div class="r sun-more muted" id="sun-times"></div>
+      <div class="r muted sun-more">Location: lat <input type="number" id="sun-lat" step="0.001"> lon <input type="number" id="sun-lon" step="0.001"><button id="sun-geo">📍 Mine</button></div>
     </div>
     <div id="v3-pad" hidden>
       <span></span><button data-key="w">▲</button><span></span>
@@ -143,7 +145,11 @@ function defaultHeight(a) {
 const heightOf = a => (typeof a.z === 'number' && a.z > 0) ? a.z : defaultHeight(a);
 
 // Plot boundaries: fences down both long sides, a shoulder-high stone wall across the far end
-const BOUNDARY = { fenceHeight: 1.8, endWallHeight: 1.45, houseHeight: 6 };
+const BOUNDARY = { fenceHeight: 1.8, endWallHeight: 1.45 };
+// Terraced houses along the back of the plot: yours plus neighbours either side
+const TERRACE = { houseDepth: 8, eavesHeight: 5.5, ridgeHeight: 8.5, neighboursEachSide: 2 };
+// Default location (central Edinburgh area, rounded); set your exact location in the Sun panel
+const DEFAULT_LOCATION = { lat: 55.97, lon: -3.27 };
 
 // ---- Compass and sun ----
 // `facing` is the compass bearing (0 = N, 90 = E…) of the direction from the house towards the far wall.
@@ -213,10 +219,10 @@ const Garden3D = (() => {
   let plotSize = { w: 10, h: 10 };
   let lastT = 0;
   // sun state: settings ({ facing, lat, lon }) come from the app; date/time are local to the 3D view
-  let settings = { facing: 180, lat: 52.5, lon: -1.5 };
+  let settings = { facing: 180, ...DEFAULT_LOCATION };
   const now = new Date();
-  const sunState = { date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
-    minutes: now.getHours() * 60 + now.getMinutes(), playing: false, speed: 30 /* clock minutes per second */ };
+  // opens on midsummer around midday (solar noon in Scotland is about 13:10 BST)
+  const sunState = { date: `${now.getFullYear()}-06-21`, minutes: 13 * 60 + 10, playing: false, speed: 30 /* clock minutes per second */ };
   let sunLight, hemi, sunDisc, compassRose, times = null;
 
   function loadScript(src) {
@@ -338,13 +344,34 @@ const Garden3D = (() => {
 
     const g = new THREE.Group(); scene.add(g);
     // surrounding ground and the plot itself
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat(0xb9c4a8));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat(0x9aa88a));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true; g.add(ground);
     g.add(box(plot.w, 0.02, plot.h, mat(0x8b7355), plot.w / 2, -0.005, plot.h / 2));
 
-    // house behind the plan (y < 0)
-    g.add(box(plot.w + 6, BOUNDARY.houseHeight, 3, mat(0xc9b8a6), plot.w / 2, BOUNDARY.houseHeight / 2, -1.5));
-    g.add(label('House', plot.w / 2, BOUNDARY.houseHeight + 0.4, -1.5));
+    // terrace: your house behind the plan (y < 0) plus neighbours either side, each with a garden like yours
+    const T = TERRACE, n = T.neighboursEachSide, w = plot.w;
+    const tones = [0xc9b8a6, 0xbfae9b, 0xd2c2ad, 0xc4b19c, 0xcdbba4];
+    const roofMat = mat(0x5d5f66), glassMat = mat(0x2d3a4a, { roughness: 0.3 }), lawn = mat(0x7fa86a), fence2 = mat(0x8a6a48);
+    for (let i = -n; i <= n; i++) {
+      const x0 = i * w, cx = x0 + w / 2, mine = i === 0;
+      g.add(box(w, T.eavesHeight, T.houseDepth, mat(tones[(i + 10) % tones.length]), cx, T.eavesHeight / 2, -T.houseDepth / 2));
+      // pitched roof, ridge running along the terrace
+      const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(T.houseDepth, 0), new THREE.Vector2(T.houseDepth / 2, T.ridgeHeight - T.eavesHeight)]);
+      const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }), roofMat);
+      roof.rotation.y = Math.PI / 2; roof.position.set(x0, T.eavesHeight, 0); roof.castShadow = roof.receiveShadow = true;
+      g.add(roof);
+      // rear windows
+      for (const fx of [0.25, 0.72]) g.add(box(1.1, 1.2, 0.05, glassMat, x0 + w * fx, 3.9, 0.02));
+      if (!mine) {
+        g.add(box(1.1, 1.2, 0.05, glassMat, x0 + w * 0.3, 1.5, 0.02));
+        // neighbour's garden and the fence on its far side
+        g.add(box(w, 0.02, plot.h, lawn, cx, -0.005, plot.h / 2));
+        const fx = i < 0 ? x0 : x0 + w;
+        g.add(box(0.05, BOUNDARY.fenceHeight, plot.h, fence2, fx, BOUNDARY.fenceHeight / 2, plot.h / 2));
+        g.add(box(w, BOUNDARY.endWallHeight, 0.3, mat(0xa39e93), cx, BOUNDARY.endWallHeight / 2, plot.h + 0.15));
+      }
+      g.add(label(mine ? 'Your house' : 'Neighbour', cx, T.ridgeHeight + 0.5, -T.houseDepth / 2));
+    }
 
     // boundaries: fences along both long sides, stone wall across the far end
     const fence = mat(0x8a6a48), stone = mat(0xa39e93);
@@ -421,9 +448,9 @@ const Garden3D = (() => {
     // daylight 0 (night) .. 1 (sun well up); twilight blends between
     const day = Math.max(0, Math.min(1, (el + 4) / 14));
     const low = Math.max(0, 1 - Math.abs(el - 2) / 10); // warm colour near sunrise/sunset
-    sunLight.intensity = el > 0 ? 0.25 + 0.75 * Math.min(1, el / 25) : 0;
+    sunLight.intensity = el > 0 ? 0.2 + 0.6 * Math.min(1, el / 25) : 0;
     sunLight.color.setHSL(0.1, 0.9, 0.85 - 0.25 * low);
-    hemi.intensity = 0.12 + 0.6 * day;
+    hemi.intensity = 0.1 + 0.45 * day;
     const sky = new THREE.Color(0x0b1430).lerp(new THREE.Color(0xcfe3f1), day).lerp(new THREE.Color(0xf2a774), low * 0.45);
     scene.background.copy(sky); scene.fog.color.copy(sky);
     sunDisc.material.color.setHSL(0.13, 1, 0.75 - 0.2 * low);
@@ -450,6 +477,13 @@ const Garden3D = (() => {
     const lat = p.querySelector('#sun-lat'), lon = p.querySelector('#sun-lon');
     date.value = sunState.date; lat.value = settings.lat; lon.value = settings.lon;
     date.oninput = () => { if (date.value) { sunState.date = date.value; updateTimes(); updateSun(); } };
+    p.querySelector('#sun-fold').onclick = () => { const f = p.classList.toggle('folded'); p.querySelector('#sun-fold').textContent = f ? '▸' : '▾'; };
+    p.querySelectorAll('[data-season]').forEach(b => b.onclick = () => {
+      const t = new Date(), ymd = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+      date.value = b.dataset.season === 'today' ? ymd : `${t.getFullYear()}-${b.dataset.season}`;
+      date.oninput();
+      if (b.dataset.season !== 'today') { sunState.minutes = times.noon; updateSun(); } // jump to midday for that season
+    });
     time.oninput = () => { sunState.minutes = +time.value; updateSun(); };
     play.onclick = () => {
       sunState.playing = !sunState.playing;
@@ -484,7 +518,7 @@ const Garden3D = (() => {
   function setOrbit() {
     mode = 'orbit';
     orbit.enabled = true;
-    camera.position.set(plotSize.w + 7, 11, plotSize.h + 6);
+    camera.position.set(plotSize.w + 11, 15, plotSize.h + 10);
     orbit.target.set(plotSize.w / 2, 0, plotSize.h / 2);
     orbit.update();
   }
@@ -611,9 +645,11 @@ const DEFAULT = [
 ];
 // Orientation and location for the compass and sun (default: facing south, central England)
 const SETTINGS_KEY = 'garden-settings-v1';
-const settings = { facing: 180, lat: 52.5, lon: -1.5 };
+const settings = { facing: 180, ...DEFAULT_LOCATION };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch {}
-for (const [k, d] of [['facing', 180], ['lat', 52.5], ['lon', -1.5]]) settings[k] = isFinite(+settings[k]) && settings[k] !== '' ? +settings[k] : d;
+for (const [k, d] of [['facing', 180], ['lat', DEFAULT_LOCATION.lat], ['lon', DEFAULT_LOCATION.lon]]) settings[k] = isFinite(+settings[k]) && settings[k] !== '' ? +settings[k] : d;
+// browsers that saved the old default (central England) move to the new default
+if (settings.lat === 52.5 && settings.lon === -1.5) Object.assign(settings, DEFAULT_LOCATION);
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 let sel = null;
 const svg = document.getElementById('svg'), list = document.getElementById('list');
